@@ -13,6 +13,7 @@ pub mod error;
 pub mod lexer;
 pub mod limits;
 pub mod map;
+pub mod methods;
 pub mod ops;
 pub mod parser;
 pub mod pystr;

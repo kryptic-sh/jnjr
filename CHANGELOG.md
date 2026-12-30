@@ -10,6 +10,13 @@ and this project adheres to
 
 ### Added
 
+- Native Python 3 value methods (`methods`: 24 `str` methods with `is_py_space`
+  and Unicode titlecase `capitalize`, 8 `dict` methods with `items()` returning
+  tuples and deadlock-safe `update`, 9 `list` methods with iterative stable
+  merge `sort` and deadlock-safe `extend`, bounded by
+  `Limits::max_repeated_bytes`), `Host::format_str` hook,
+  `Callable::BoundMethod` dispatch, and Python Jinja2 3.1.6 `getattr` lookup
+  resolution.
 - Bytecode compiler (`compiler::compile`, `CompiledTemplate`), Python expression
   semantics (`ops`, including `~` via `py_str`, floor `//`, divisor-sign `%`,
   bounded `**`, NaN/sequence/chained comparisons, negative indexing, and step

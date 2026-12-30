@@ -169,7 +169,7 @@ model templates (`qwen3`, `qwen35`, `llama3`, `smollm3`, `lfm3`, `ernie4_5`,
   mutable `namespace` attribute assignment, macros with defaults/`varargs`/
   `kwargs`/`caller()`, and scoped `generation` blocks.
 
-### 5. Python value methods (`str`, `dict`, `list`)
+### 5. Python value methods (`str`, `dict`, `list`) (done)
 
 - Native method dispatch (`src/methods.rs`):
   - `str`: `strip`, `lstrip`, `rstrip`, `startswith`, `endswith` (including

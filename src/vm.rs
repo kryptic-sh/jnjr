@@ -21,6 +21,7 @@ use crate::error::{
 };
 use crate::limits::Limits;
 use crate::map::Map;
+use crate::methods;
 use crate::ops;
 use crate::pystr::py_str_with_limit;
 use crate::value::{
@@ -123,6 +124,26 @@ pub trait Host {
         Err(Error::new(
             ErrorKind::InvalidOperation,
             "string '%' formatting is not configured on this host",
+        ))
+    }
+
+    /// Format a string using Python `str.format(*args, **kwargs)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ErrorKind::InvalidOperation`] if `str.format` is not installed
+    /// on this host, or any formatting error.
+    fn format_str(
+        &self,
+        format_str: &str,
+        args: &[Value],
+        kwargs: &Map,
+        limits: &Limits,
+    ) -> Result<Value, Error> {
+        let _ = (format_str, args, kwargs, limits);
+        Err(Error::new(
+            ErrorKind::InvalidOperation,
+            "str.format() is not configured on this host",
         ))
     }
 }
@@ -600,6 +621,29 @@ impl<'a> Vm<'a> {
             }) => self.push_macro_frame(
                 &name, chunk_id, &defaults, &captured, pos_args, kw_args, caller, span,
             ),
+            Value::Callable(Callable::BoundMethod { receiver, method }) => {
+                let mut kw = kw_args;
+                if let Some(c) = caller {
+                    kw.insert_str("caller", c);
+                }
+                let result = methods::call_builtin_method(
+                    &receiver,
+                    &method,
+                    &pos_args,
+                    &kw,
+                    self.limits,
+                    self.host,
+                )
+                .unwrap_or_else(|| {
+                    Err(Error::new(
+                        ErrorKind::InvalidOperation,
+                        format!("'{}' object has no method '{method}'", receiver.kind_name()),
+                    ))
+                })
+                .map_err(|e| e.with_span(span))?;
+                self.stack.push(result);
+                Ok(())
+            }
             Value::Loop(loop_ctx) => {
                 let Some((chunk_id, next_depth0, captured)) = loop_ctx.recursive_target() else {
                     return Err(Error::new(

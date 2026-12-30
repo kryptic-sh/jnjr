@@ -323,14 +323,14 @@ fn macros_support_defaults_varargs_kwargs_caller_and_recursion() {
         {{ countdown(4) }}";
     assert_eq!(eval(rec_tmpl), "4,3,2,1,");
 
-    // Dict key named "keys" still allows `.keys()` method call when value is not callable.
+    // Dict key named "keys": item access reads the key while `.keys()` calls the dict method.
     let mut d = Map::new();
     d.insert_str("keys", Value::from("not_callable"));
     let mut ctx = Map::new();
     ctx.insert_str("d", Value::map(d));
     assert_eq!(
         eval_with(
-            "{{ d.keys }}|{{ d.keys() }}|{{ 'hi'.upper() }}",
+            "{{ d['keys'] }}|{{ d.keys() }}|{{ 'hi'.upper() }}",
             &ctx,
             &Limits::default()
         )

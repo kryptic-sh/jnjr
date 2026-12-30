@@ -9,6 +9,7 @@ use crate::error::{
     Span,
 };
 use crate::map::Map;
+use crate::methods;
 use crate::ops;
 use crate::value::{
     LoopContext,
@@ -625,14 +626,22 @@ impl Vm<'_> {
                     return self.invoke_callable(attr_val, pos, kw, None, span);
                 }
             }
-            Value::Map(map) => {
-                if let Some(attr_val) = map.lock().get_str(method).cloned() {
-                    if matches!(attr_val, Value::Callable(_) | Value::Loop(_)) {
-                        return self.invoke_callable(attr_val, pos, kw, None, span);
-                    }
+            _ => {}
+        }
+
+        if let Some(result) =
+            methods::call_builtin_method(&receiver, method, &pos, &kw, self.limits, self.host)
+        {
+            self.stack.push(result.map_err(|e| e.with_span(span))?);
+            return Ok(());
+        }
+
+        if let Value::Map(map) = &receiver {
+            if let Some(attr_val) = map.lock().get_str(method).cloned() {
+                if matches!(attr_val, Value::Callable(_) | Value::Loop(_)) {
+                    return self.invoke_callable(attr_val, pos, kw, None, span);
                 }
             }
-            _ => {}
         }
 
         let result = self

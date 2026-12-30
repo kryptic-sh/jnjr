@@ -117,6 +117,7 @@ impl Value {
             Self::Iterator(_) => "iterator",
             Self::Callable(Callable::Native { .. }) => "function",
             Self::Callable(Callable::Macro { .. }) => "macro",
+            Self::Callable(Callable::BoundMethod { .. }) => "builtin_function_or_method",
             Self::Loop(_) => "LoopContext",
         }
     }
@@ -504,6 +505,15 @@ impl Value {
                 11_u8.hash(state);
                 name.hash(state);
                 chunk_id.hash(state);
+            }
+            Self::Callable(Callable::BoundMethod { receiver, method }) => {
+                13_u8.hash(state);
+                method.hash(state);
+                match receiver.as_ref() {
+                    Self::List(list) => list.ptr_id().hash(state),
+                    Self::Map(map) => map.ptr_id().hash(state),
+                    other => other.py_hash_into(state, depth + 1, max_depth)?,
+                }
             }
             Self::Loop(loop_ctx) => {
                 12_u8.hash(state);

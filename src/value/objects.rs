@@ -17,8 +17,11 @@ use crate::error::{
     Error,
     ErrorKind,
 };
+use crate::limits::Limits;
 use crate::map::Map;
+use crate::methods;
 use crate::value::Value;
+use crate::vm::DefaultHost;
 
 /// Immutable shared string value with an HTML/XML safety flag (`| safe`).
 #[derive(Debug, Clone, Eq)]
@@ -480,6 +483,13 @@ pub enum Callable {
         /// Captured enclosing local bindings (e.g. for `{% call %}` bodies inside loops).
         captured: CapturedLocals,
     },
+    /// Built-in Python method bound to a runtime receiver (`receiver.method`).
+    BoundMethod {
+        /// Receiver value the method is bound to.
+        receiver: Arc<Value>,
+        /// Built-in method name.
+        method: Arc<str>,
+    },
 }
 
 impl Callable {
@@ -511,20 +521,30 @@ impl Callable {
         }
     }
 
+    /// Construct a bound built-in method callable.
+    #[must_use]
+    pub fn bound_method(receiver: Value, method: impl Into<Arc<str>>) -> Self {
+        Self::BoundMethod {
+            receiver: Arc::new(receiver),
+            method: method.into(),
+        }
+    }
+
     /// Callable's display name.
     #[must_use]
     pub fn name(&self) -> &str {
         match self {
             Self::Native { name, .. } | Self::Macro { name, .. } => name,
+            Self::BoundMethod { method, .. } => method,
         }
     }
 
-    /// Invoke a native callable directly.
+    /// Invoke a native or bound built-in callable directly.
     ///
     /// # Errors
     ///
     /// Returns [`ErrorKind::InvalidOperation`] if called on a template [`Self::Macro`]
-    /// outside the VM, or propagates errors returned by the native callback.
+    /// outside the VM, or propagates errors returned by the callback or method.
     pub fn call(&self, args: &[Value], kwargs: &Map) -> Result<Value, Error> {
         match self {
             Self::Native { func, .. } => func(args, kwargs),
@@ -532,10 +552,24 @@ impl Callable {
                 ErrorKind::InvalidOperation,
                 format!("macro '{name}' cannot be invoked outside template execution"),
             )),
+            Self::BoundMethod { receiver, method } => methods::call_builtin_method(
+                receiver,
+                method,
+                args,
+                kwargs,
+                &Limits::default(),
+                &DefaultHost,
+            )
+            .unwrap_or_else(|| {
+                Err(Error::new(
+                    ErrorKind::InvalidOperation,
+                    format!("'{}' object has no method '{method}'", receiver.kind_name()),
+                ))
+            }),
         }
     }
 
-    /// Whether two callables refer to the same underlying function or macro.
+    /// Whether two callables refer to the same underlying function, macro, or bound method.
     #[must_use]
     pub fn same_target(&self, other: &Self) -> bool {
         match (self, other) {
@@ -552,6 +586,24 @@ impl Callable {
                     ..
                 },
             ) => c1 == c2 && n1 == n2,
+            (
+                Self::BoundMethod {
+                    receiver: r1,
+                    method: m1,
+                },
+                Self::BoundMethod {
+                    receiver: r2,
+                    method: m2,
+                },
+            ) => {
+                m1 == m2
+                    && match (r1.as_ref(), r2.as_ref()) {
+                        (Value::List(a), Value::List(b)) => a.ptr_eq(b),
+                        (Value::Map(a), Value::Map(b)) => a.ptr_eq(b),
+                        (Value::Str(a), Value::Str(b)) => a.as_str() == b.as_str(),
+                        (a, b) => a.py_eq(b),
+                    }
+            }
             _ => false,
         }
     }
@@ -562,6 +614,13 @@ impl fmt::Debug for Callable {
         match self {
             Self::Native { name, .. } => write!(f, "<function {name}>"),
             Self::Macro { name, chunk_id, .. } => write!(f, "<macro {name}#{chunk_id}>"),
+            Self::BoundMethod { receiver, method } => {
+                write!(
+                    f,
+                    "<built-in method {method} of {} object>",
+                    receiver.kind_name()
+                )
+            }
         }
     }
 }

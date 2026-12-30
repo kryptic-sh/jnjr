@@ -6,6 +6,7 @@ use crate::error::{
     Error,
     ErrorKind,
 };
+use crate::methods;
 use crate::value::{
     Range,
     Value,
@@ -79,16 +80,28 @@ pub fn get_item(target: &Value, index: &Value) -> Result<Value, Error> {
 }
 
 /// Jinja2 attribute lookup (`target.attr`).
+///
+/// Matches Python Jinja2 `Environment.getattr`: built-in methods on `dict`,
+/// `str`, and `list` take priority over mapping keys (returning a bound
+/// callable), and non-method attributes on `dict` fall back to string key
+/// lookup.
 #[must_use]
 pub fn get_attr(target: &Value, attr: &str) -> Value {
     match target {
         Value::Undefined => Value::Undefined,
         Value::Namespace(ns) => ns.get(attr).unwrap_or(Value::Undefined),
-        Value::Map(map) => map
-            .lock()
-            .get_str(attr)
-            .cloned()
-            .unwrap_or(Value::Undefined),
+        Value::Map(map) => {
+            if let Some(bound) = methods::bind_method(target, attr) {
+                return bound;
+            }
+            map.lock()
+                .get_str(attr)
+                .cloned()
+                .unwrap_or(Value::Undefined)
+        }
+        Value::Str(_) | Value::List(_) => {
+            methods::bind_method(target, attr).unwrap_or(Value::Undefined)
+        }
         Value::Loop(loop_ctx) => loop_ctx.get_attr(attr),
         Value::Range(range) => match attr {
             "start" => Value::Int(range.start()),
