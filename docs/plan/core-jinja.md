@@ -151,7 +151,7 @@ model templates (`qwen3`, `qwen35`, `llama3`, `smollm3`, `lfm3`, `ernie4_5`,
   `filter`/`endfilter`, and native `generation`/ `endgeneration` (rejecting
   arguments and mismatched nesting).
 
-### 4. Bytecode compiler, operators, and fuel-bounded VM
+### 4. Bytecode compiler, operators, and fuel-bounded VM (done)
 
 - Bytecode instruction set and compiler (`src/compiler.rs`): compiles AST into
   immutable, `Send + Sync` `CompiledTemplate` chunks (main body + nested macro/

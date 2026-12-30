@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 pub use objects::{
     Callable,
+    LoopContext,
     Namespace,
     NativeFn,
     PyIterator,
@@ -62,6 +63,8 @@ pub enum Value {
     Iterator(SharedIter),
     /// Function or compiled macro.
     Callable(Callable),
+    /// Active `for` loop context (`loop`).
+    Loop(LoopContext),
 }
 
 impl Value {
@@ -114,6 +117,7 @@ impl Value {
             Self::Iterator(_) => "iterator",
             Self::Callable(Callable::Native { .. }) => "function",
             Self::Callable(Callable::Macro { .. }) => "macro",
+            Self::Loop(_) => "LoopContext",
         }
     }
 
@@ -153,7 +157,7 @@ impl Value {
             Self::Tuple(items) => !items.is_empty(),
             Self::Map(map) => !map.is_empty(),
             Self::Range(range) => !range.is_empty(),
-            Self::Namespace(_) | Self::Iterator(_) | Self::Callable(_) => true,
+            Self::Namespace(_) | Self::Iterator(_) | Self::Callable(_) | Self::Loop(_) => true,
         }
     }
 
@@ -295,6 +299,15 @@ impl Value {
         }
     }
 
+    /// Borrow the loop context if this value is [`Self::Loop`].
+    #[must_use]
+    pub const fn as_loop(&self) -> Option<&LoopContext> {
+        match self {
+            Self::Loop(loop_ctx) => Some(loop_ctx),
+            _ => None,
+        }
+    }
+
     /// Compare two values using Python `==` semantics with the default nesting bound.
     #[must_use]
     pub fn py_eq(&self, other: &Self) -> bool {
@@ -341,6 +354,7 @@ impl Value {
             (Self::Namespace(a), Self::Namespace(b)) => Ok(a.ptr_eq(b)),
             (Self::Iterator(a), Self::Iterator(b)) => Ok(a.ptr_eq(b)),
             (Self::Callable(a), Self::Callable(b)) => Ok(a.same_target(b)),
+            (Self::Loop(a), Self::Loop(b)) => Ok(a.ptr_eq(b)),
             (Self::Tuple(a), Self::Tuple(b)) => {
                 if a.len() != b.len() {
                     return Ok(false);
@@ -486,10 +500,14 @@ impl Value {
                 10_u8.hash(state);
                 Arc::as_ptr(func).addr().hash(state);
             }
-            Self::Callable(Callable::Macro { name, chunk_id }) => {
+            Self::Callable(Callable::Macro { name, chunk_id, .. }) => {
                 11_u8.hash(state);
                 name.hash(state);
                 chunk_id.hash(state);
+            }
+            Self::Loop(loop_ctx) => {
+                12_u8.hash(state);
+                loop_ctx.ptr_id().hash(state);
             }
             Self::List(_) | Self::Map(_) => {
                 return Err(Error::new(

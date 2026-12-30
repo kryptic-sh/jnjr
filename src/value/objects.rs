@@ -453,6 +453,9 @@ impl fmt::Debug for SharedIter {
     }
 }
 
+/// Snapshot of captured lexical bindings carried by a closure or recursive loop.
+pub type CapturedLocals = Arc<[(Arc<str>, Value)]>;
+
 /// Callback signature for a native Rust function exposed to templates.
 pub type NativeFn = Arc<dyn Fn(&[Value], &Map) -> Result<Value, Error> + Send + Sync>;
 
@@ -472,6 +475,10 @@ pub enum Callable {
         name: Arc<str>,
         /// Bytecode chunk index in the compiled template.
         chunk_id: usize,
+        /// Evaluated default parameter values aligned with the macro's formal parameters.
+        defaults: Arc<[Option<Value>]>,
+        /// Captured enclosing local bindings (e.g. for `{% call %}` bodies inside loops).
+        captured: CapturedLocals,
     },
 }
 
@@ -485,6 +492,22 @@ impl Callable {
         Self::Native {
             name: name.into(),
             func: Arc::new(func),
+        }
+    }
+
+    /// Construct a compiled macro callable.
+    #[must_use]
+    pub fn macro_def(
+        name: impl Into<Arc<str>>,
+        chunk_id: usize,
+        defaults: Arc<[Option<Value>]>,
+        captured: CapturedLocals,
+    ) -> Self {
+        Self::Macro {
+            name: name.into(),
+            chunk_id,
+            defaults,
+            captured,
         }
     }
 
@@ -521,10 +544,12 @@ impl Callable {
                 Self::Macro {
                     name: n1,
                     chunk_id: c1,
+                    ..
                 },
                 Self::Macro {
                     name: n2,
                     chunk_id: c2,
+                    ..
                 },
             ) => c1 == c2 && n1 == n2,
             _ => false,
@@ -536,8 +561,159 @@ impl fmt::Debug for Callable {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Native { name, .. } => write!(f, "<function {name}>"),
-            Self::Macro { name, chunk_id } => write!(f, "<macro {name}#{chunk_id}>"),
+            Self::Macro { name, chunk_id, .. } => write!(f, "<macro {name}#{chunk_id}>"),
         }
+    }
+}
+
+#[derive(Debug)]
+struct LoopInner {
+    index0: usize,
+    length: usize,
+    depth0: usize,
+    previtem: Value,
+    nextitem: Value,
+    last_changed: Option<Vec<Value>>,
+    recursive_chunk: Option<usize>,
+    captured: CapturedLocals,
+}
+
+/// Runtime `loop` context object exposed inside `{% for %}` bodies.
+#[derive(Clone)]
+pub struct LoopContext(Arc<Mutex<LoopInner>>);
+
+impl LoopContext {
+    /// Create a new `loop` context for a `for` loop.
+    #[must_use]
+    pub fn new(
+        length: usize,
+        depth0: usize,
+        recursive_chunk: Option<usize>,
+        captured: CapturedLocals,
+    ) -> Self {
+        Self(Arc::new(Mutex::new(LoopInner {
+            index0: 0,
+            length,
+            depth0,
+            previtem: Value::Undefined,
+            nextitem: Value::Undefined,
+            last_changed: None,
+            recursive_chunk,
+            captured,
+        })))
+    }
+
+    /// Update the loop state for the current iteration.
+    pub fn set_iteration(&self, index0: usize, previtem: Value, nextitem: Value) {
+        let mut inner = lock_unpoison(&self.0);
+        inner.index0 = index0;
+        inner.previtem = previtem;
+        inner.nextitem = nextitem;
+    }
+
+    /// 1-based iteration index (`loop.index`).
+    #[must_use]
+    pub fn index(&self) -> usize {
+        lock_unpoison(&self.0).index0.saturating_add(1)
+    }
+
+    /// Total number of items in the loop (`loop.length`).
+    #[must_use]
+    pub fn length(&self) -> usize {
+        lock_unpoison(&self.0).length
+    }
+
+    /// Look up a `loop.<attr>` attribute.
+    #[must_use]
+    pub fn get_attr(&self, name: &str) -> Value {
+        let inner = lock_unpoison(&self.0);
+        match name {
+            "index" => Value::Int((inner.index0 + 1) as i128),
+            "index0" => Value::Int(inner.index0 as i128),
+            "revindex" => Value::Int(inner.length.saturating_sub(inner.index0) as i128),
+            "revindex0" => Value::Int(inner.length.saturating_sub(inner.index0 + 1) as i128),
+            "first" => Value::Bool(inner.index0 == 0),
+            "last" => Value::Bool(inner.index0 + 1 >= inner.length),
+            "length" => Value::Int(inner.length as i128),
+            "previtem" => inner.previtem.clone(),
+            "nextitem" => inner.nextitem.clone(),
+            "depth" => Value::Int((inner.depth0 + 1) as i128),
+            "depth0" => Value::Int(inner.depth0 as i128),
+            _ => Value::Undefined,
+        }
+    }
+
+    /// Implement `loop.cycle(*args)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ErrorKind::InvalidOperation`] if no arguments are supplied.
+    pub fn cycle(&self, args: &[Value]) -> Result<Value, Error> {
+        if args.is_empty() {
+            return Err(Error::new(
+                ErrorKind::InvalidOperation,
+                "loop.cycle() requires at least one argument",
+            ));
+        }
+        let idx = lock_unpoison(&self.0).index0 % args.len();
+        Ok(args[idx].clone())
+    }
+
+    /// Implement `loop.changed(*args)`.
+    ///
+    /// # Errors
+    ///
+    /// Propagates [`ErrorKind::MaxDepthExceeded`] if comparing values exceeds
+    /// `max_nesting_depth`.
+    pub fn changed(&self, args: &[Value], max_nesting_depth: usize) -> Result<bool, Error> {
+        let mut inner = lock_unpoison(&self.0);
+        let unchanged = match &inner.last_changed {
+            Some(prev) if prev.len() == args.len() => {
+                let mut all_eq = true;
+                for (a, b) in prev.iter().zip(args.iter()) {
+                    if !a.try_py_eq(b, max_nesting_depth)? {
+                        all_eq = false;
+                        break;
+                    }
+                }
+                all_eq
+            }
+            _ => false,
+        };
+        if unchanged {
+            Ok(false)
+        } else {
+            inner.last_changed = Some(args.to_vec());
+            Ok(true)
+        }
+    }
+
+    /// Return `(chunk_id, next_depth0, captured)` if this loop is `recursive`.
+    #[must_use]
+    pub fn recursive_target(&self) -> Option<(usize, usize, CapturedLocals)> {
+        let inner = lock_unpoison(&self.0);
+        inner
+            .recursive_chunk
+            .map(|chunk_id| (chunk_id, inner.depth0 + 1, Arc::clone(&inner.captured)))
+    }
+
+    /// Raw identity address used for hashing and equality.
+    #[must_use]
+    pub fn ptr_id(&self) -> usize {
+        Arc::as_ptr(&self.0).addr()
+    }
+
+    /// Whether two handles point to the exact same loop context (`is`).
+    #[must_use]
+    pub fn ptr_eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl fmt::Debug for LoopContext {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let inner = lock_unpoison(&self.0);
+        write!(f, "<LoopContext {}/{}>", inner.index0 + 1, inner.length)
     }
 }
 

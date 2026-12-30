@@ -8,15 +8,23 @@
 #![warn(missing_docs)]
 
 pub mod ast;
+pub mod compiler;
 pub mod error;
 pub mod lexer;
 pub mod limits;
 pub mod map;
+pub mod ops;
 pub mod parser;
 pub mod pystr;
 pub mod value;
+pub mod vm;
 
 pub use ast::TemplateAst;
+pub use compiler::{
+    CompiledTemplate,
+    compile,
+    compile_source,
+};
 
 pub use error::{
     Error,
@@ -34,6 +42,7 @@ pub use pystr::{
 };
 pub use value::{
     Callable,
+    LoopContext,
     Namespace,
     PyIterator,
     PyStr,
@@ -42,4 +51,11 @@ pub use value::{
     SharedList,
     SharedMap,
     Value,
+};
+pub use vm::{
+    DefaultHost,
+    Host,
+    RenderOutput,
+    render,
+    render_with_spans,
 };

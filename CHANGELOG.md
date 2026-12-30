@@ -10,6 +10,12 @@ and this project adheres to
 
 ### Added
 
+- Bytecode compiler (`compiler::compile`, `CompiledTemplate`), Python expression
+  semantics (`ops`, including `~` via `py_str`, floor `//`, divisor-sign `%`,
+  bounded `**`, NaN/sequence/chained comparisons, negative indexing, and step
+  slicing), and iterative fuel/depth/output-bounded stack VM (`vm::render`,
+  `vm::render_with_spans`, `Host`, `LoopContext`, `Namespace` mutation,
+  macros/`caller()`, and scoped `generation` blocks).
 - Iterative, depth-bounded Jinja2 Pratt parser and AST (`ast`, `parser::parse`)
   with iterative `Drop`, exact Python/Jinja2 3.1.6 precedence (`|` between `*`
   and unary `+`/`-`, `**` right-associative with right-hand unary, bare `is`

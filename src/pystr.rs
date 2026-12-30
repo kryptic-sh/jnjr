@@ -88,6 +88,14 @@ fn write_repr(
         Value::Iterator(iter) => write!(out, "<{} object>", iter.kind_name())?,
         Value::Callable(Callable::Native { name, .. }) => write!(out, "<function {name}>")?,
         Value::Callable(Callable::Macro { name, .. }) => write!(out, "<macro {name}>")?,
+        Value::Loop(loop_ctx) => {
+            write!(
+                out,
+                "<LoopContext {}/{}>",
+                loop_ctx.index(),
+                loop_ctx.length()
+            )?;
+        }
         Value::Tuple(items) => {
             if level >= max_depth {
                 return Err(depth_error(max_depth));
