@@ -8,6 +8,12 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- Core engine types (`Error`, `ErrorKind`, `Span`, `Limits`), deterministic
+  insertion-ordered `Map`, Python-semantics `Value` types, and Python 3 `py_str`
+  / `py_repr` / even-tie `float_repr` / `is_py_space` formatting.
+
 ## [0.0.0] - 2026-12-30
 
 ### Added
