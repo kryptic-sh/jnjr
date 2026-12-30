@@ -8,6 +8,7 @@
 #![warn(missing_docs)]
 
 pub mod error;
+pub mod lexer;
 pub mod limits;
 pub mod map;
 pub mod pystr;
@@ -18,6 +19,7 @@ pub use error::{
     ErrorKind,
     Span,
 };
+pub use lexer::WhitespaceConfig;
 pub use limits::Limits;
 pub use map::Map;
 pub use pystr::{

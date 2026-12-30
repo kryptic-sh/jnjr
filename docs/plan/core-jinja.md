@@ -123,14 +123,14 @@ model templates (`qwen3`, `qwen35`, `llama3`, `smollm3`, `lfm3`, `ernie4_5`,
   shortest-digits `float_repr`, CPython `unicode_repr` with `is_printable`,
   exact `is_py_space` (`str.isspace`), and nesting-depth enforcement.
 
-### 2. Lexer and Jinja2 whitespace control
+### 2. Lexer and Jinja2 whitespace control (done)
 
 - Lexer (`src/lexer.rs`): tokenizes raw text, `{{ ... }}`, `{% ... %}`,
   `{# ... #}`, and `{% raw %}...{% endraw %}` with exact byte spans and 1-based
   line/column numbers.
-- Full whitespace control: `trim_blocks`, `lstrip_blocks`,
-  `keep_trailing_newline`, and per-tag `-` / `+` modifiers on all three tag
-  kinds.
+- Full whitespace control: `WhitespaceConfig` (`trim_blocks`, `lstrip_blocks`,
+  `keep_trailing_newline`, `Default` and `chat_template()`), and per-tag `-` /
+  `+` modifiers on all three tag kinds.
 - Expression tokens: all Jinja2/Python keywords, identifiers, single/double
   quoted strings (with escapes and implicit adjacent concatenation), integer
   literals (decimal, `0x`, `0o`, `0b`, `_` separators), float literals, and
