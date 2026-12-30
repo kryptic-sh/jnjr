@@ -19,11 +19,15 @@ use crate::value::{
 ///
 /// # Errors
 ///
-/// Returns [`ErrorKind::Type`] for unhashable mapping keys or non-integer
-/// sequence indices.
+/// Returns [`ErrorKind::Undefined`] when indexing an undefined value, or
+/// [`ErrorKind::Type`] for unhashable mapping keys or non-integer sequence
+/// indices.
 pub fn get_item(target: &Value, index: &Value) -> Result<Value, Error> {
     match target {
-        Value::Undefined => Ok(Value::Undefined),
+        Value::Undefined => Err(Error::new(
+            ErrorKind::Undefined,
+            "cannot index an undefined value",
+        )),
         Value::Map(map) => Ok(map.lock().get(index)?.cloned().unwrap_or(Value::Undefined)),
         Value::Namespace(ns) => {
             if let Some(key) = index.as_str() {
@@ -123,9 +127,9 @@ pub fn get_attr(target: &Value, attr: &str) -> Value {
 ///
 /// # Errors
 ///
-/// Returns [`ErrorKind::InvalidOperation`] if `step == 0`, or
-/// [`ErrorKind::Type`] if `target` is not sliceable or any bound is not an
-/// integer/`None`.
+/// Returns [`ErrorKind::Undefined`] when slicing an undefined value,
+/// [`ErrorKind::InvalidOperation`] if `step == 0`, or [`ErrorKind::Type`] if
+/// `target` is not sliceable or any bound is not an integer/`None`.
 pub fn slice_value(
     target: &Value,
     start: Option<&Value>,
@@ -143,7 +147,10 @@ pub fn slice_value(
     }
 
     match target {
-        Value::Undefined => Ok(Value::Undefined),
+        Value::Undefined => Err(Error::new(
+            ErrorKind::Undefined,
+            "cannot slice an undefined value",
+        )),
         Value::List(list) => {
             let items = list.snapshot();
             let indices = slice_indices(items.len(), start_i, stop_i, step_i);

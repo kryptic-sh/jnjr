@@ -110,7 +110,9 @@ pub fn call_builtin_test(
                     | Value::GroupTuple(_)
                     | Value::Str(_)
                     | Value::Bytes(_)
+                    | Value::Map(_)
                     | Value::Range(_)
+                    | Value::Undefined
             )
         })),
         "iterable" => Some(no_args(name, args, kwargs).map(|()| {
@@ -124,6 +126,7 @@ pub fn call_builtin_test(
                     | Value::Map(_)
                     | Value::Range(_)
                     | Value::Iterator(_)
+                    | Value::Undefined
             )
         })),
         "callable" => Some(no_args(name, args, kwargs).map(|()| {

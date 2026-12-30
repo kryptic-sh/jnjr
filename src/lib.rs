@@ -84,3 +84,7 @@ pub use vm::{
     render,
     render_with_spans,
 };
+
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;

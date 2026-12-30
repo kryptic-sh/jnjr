@@ -236,7 +236,7 @@ model templates (`qwen3`, `qwen35`, `llama3`, `smollm3`, `lfm3`, `ernie4_5`,
   `serde_json::Value` / `Serialize` types into `jnjr::Value` preserving map
   insertion order.
 
-### 9. Python Jinja2 3.1.6 parity suite, HF templates, and adversarial tests
+### 9. Python Jinja2 3.1.6 parity suite, HF templates, and adversarial tests (done)
 
 - 840-row Python Jinja2 3.1.6 parity suite (`tests/jinja2_parity.rs`), verifying
   zero unintended gaps across `~` on floats and template-built containers,

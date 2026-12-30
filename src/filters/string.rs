@@ -90,7 +90,7 @@ pub(super) fn filter_capitalize(
 
 /// Jinja2 `do_title`: splits on runs of `[- \t\r\n\f\v({[<]` (matching
 /// `_word_beginning_split_re`) and uppercases the first character of each piece
-/// while lowercasing the remainder.
+/// while lowercasing the remainder (preserving contextual final Greek sigma).
 pub(super) fn filter_title(
     value: Value,
     args: &[Value],
@@ -101,21 +101,34 @@ pub(super) fn filter_title(
     expect_arity("title", args, 0, 0)?;
     let (text, safe) = to_string_and_safe(&value, limits)?;
     let mut out = String::with_capacity(text.len());
-    let mut word_start = true;
-    for ch in text.chars() {
-        if is_title_delimiter(ch) {
-            out.push(ch);
-            word_start = true;
-        } else if word_start {
-            for upper in ch.to_uppercase() {
+    let mut rest = text.as_str();
+    while !rest.is_empty() {
+        let delim_end = rest
+            .char_indices()
+            .find(|&(_, c)| !is_title_delimiter(c))
+            .map_or(rest.len(), |(i, _)| i);
+        if delim_end > 0 {
+            out.push_str(&rest[..delim_end]);
+            rest = &rest[delim_end..];
+            continue;
+        }
+        let word_end = rest
+            .char_indices()
+            .find(|&(_, c)| is_title_delimiter(c))
+            .map_or(rest.len(), |(i, _)| i);
+        let word = &rest[..word_end];
+        let mut chars = word.chars();
+        if let Some(first) = chars.next() {
+            for upper in first.to_uppercase() {
                 out.push(upper);
             }
-            word_start = false;
-        } else {
-            for lower in ch.to_lowercase() {
-                out.push(lower);
-            }
+            // Lowercase the full word so contextual final sigma (Σ -> ς) sees
+            // the preceding cased character, then drop the lowered first char.
+            let lowered = word.to_lowercase();
+            let first_lower_len: usize = first.to_lowercase().map(char::len_utf8).sum();
+            out.push_str(&lowered[first_lower_len..]);
         }
+        rest = &rest[word_end..];
     }
     Ok(wrap_str(out, safe))
 }
@@ -264,7 +277,26 @@ pub(super) fn filter_indent(
 ) -> Result<Value, Error> {
     let [width_arg, first_arg, blank_arg] =
         bind_params("indent", ["width", "first", "blank"], args, kwargs)?;
-    let (text, safe) = to_string_and_safe(&value, limits)?;
+    // Jinja2 3.1.6 `do_indent` does `s += "\n"` directly on the input value,
+    // raising `UndefinedError` on `Undefined` and `TypeError` on non-strings.
+    let (text, safe) = match &value {
+        Value::Str(s) => (s.as_str(), s.is_safe()),
+        Value::Undefined => {
+            return Err(Error::new(
+                ErrorKind::Undefined,
+                "indent() received an undefined value",
+            ));
+        }
+        other => {
+            return Err(Error::new(
+                ErrorKind::Type,
+                format!(
+                    "unsupported operand type(s) for +=: '{}' and 'str'",
+                    other.kind_name()
+                ),
+            ));
+        }
+    };
 
     let indent_str: String = match width_arg {
         None => "    ".to_owned(),
@@ -291,7 +323,7 @@ pub(super) fn filter_indent(
     // Matches Jinja2 3.1.6 `do_indent`: append "\n" and split with Python
     // `splitlines()` semantics (handling "\r\n", trailing "\n", and "").
     let mut with_nl = String::with_capacity(text.len() + 1);
-    with_nl.push_str(&text);
+    with_nl.push_str(text);
     with_nl.push('\n');
     let lines = split_py_lines(&with_nl);
 

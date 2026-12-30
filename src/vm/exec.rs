@@ -272,6 +272,13 @@ impl Vm<'_> {
             Op::GetAttr(idx) => {
                 let attr = Arc::clone(&self.current_chunk().names[idx as usize]);
                 let obj = self.pop_stack(span)?;
+                if obj.is_undefined() {
+                    return Err(Error::new(
+                        ErrorKind::Undefined,
+                        format!("cannot access attribute '{attr}' on undefined value"),
+                    )
+                    .with_span(span));
+                }
                 self.stack.push(ops::get_attr(&obj, &attr));
             }
             Op::GetItem => {

@@ -641,26 +641,40 @@ pub fn py_capitalize(text: &str) -> String {
     };
     let mut out = String::with_capacity(text.len());
     push_py_titlecase(&mut out, first);
-    for ch in chars {
-        for lower in ch.to_lowercase() {
-            out.push(lower);
-        }
-    }
+    // Lowercase the full string so contextual final Greek sigma (Σ -> ς) sees
+    // the preceding cased character, then append everything after the first char.
+    let lowered = text.to_lowercase();
+    let first_lower_len: usize = first.to_lowercase().map(char::len_utf8).sum();
+    out.push_str(&lowered[first_lower_len..]);
     out
 }
 
 fn py_title(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
-    let mut prev_cased = false;
-    for ch in text.chars() {
-        if prev_cased {
-            for lower in ch.to_lowercase() {
-                out.push(lower);
-            }
-        } else {
-            push_py_titlecase(&mut out, ch);
+    let mut rest = text;
+    while !rest.is_empty() {
+        let non_cased_end = rest
+            .char_indices()
+            .find(|&(_, c)| is_cased(c))
+            .map_or(rest.len(), |(i, _)| i);
+        if non_cased_end > 0 {
+            out.push_str(&rest[..non_cased_end]);
+            rest = &rest[non_cased_end..];
+            continue;
         }
-        prev_cased = is_cased(ch);
+        let cased_end = rest
+            .char_indices()
+            .find(|&(_, c)| !is_cased(c))
+            .map_or(rest.len(), |(i, _)| i);
+        let run = &rest[..cased_end];
+        let mut chars = run.chars();
+        if let Some(first) = chars.next() {
+            push_py_titlecase(&mut out, first);
+            let lowered = run.to_lowercase();
+            let first_lower_len: usize = first.to_lowercase().map(char::len_utf8).sum();
+            out.push_str(&lowered[first_lower_len..]);
+        }
+        rest = &rest[cased_end..];
     }
     out
 }

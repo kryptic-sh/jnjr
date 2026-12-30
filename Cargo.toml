@@ -20,6 +20,9 @@ serde = ["dep:serde"]
 [dependencies]
 serde = { version = "1", optional = true }
 
+[dev-dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+
 [lints.clippy]
 or_fun_call = "deny"
 unused_peekable = "deny"

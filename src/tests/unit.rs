@@ -41,7 +41,8 @@ fn type_and_value_tests_match_jinja2_semantics() {
         eval("{{ {} is mapping }},{{ [] is mapping }}"),
         "True,False"
     );
-    // sequence: List, Tuple, Str, Bytes, Range -> true; Map, Int, Undefined, Iterator -> false.
+    // Jinja2 3.1.6 `test_sequence` checks `__getitem__` and `__iter__`:
+    // List, Tuple, Str, Bytes, Range, Map, Undefined -> true; Int, Iterator -> false.
     let mut ctx = Map::new();
     ctx.insert_str("b", Value::from(b"hi".as_slice()));
     assert_eq!(
@@ -50,13 +51,13 @@ fn type_and_value_tests_match_jinja2_semantics() {
             &ctx
         )
         .unwrap(),
-        "True,True,True,True,True,False,False,False,False"
+        "True,True,True,True,True,True,False,True,False"
     );
     assert_eq!(
         eval(
-            "{{ [] is iterable }},{{ {} is iterable }},{{ range(3) is iterable }},{{ ([1] | reverse) is iterable }},{{ 1 is iterable }}"
+            "{{ [] is iterable }},{{ {} is iterable }},{{ range(3) is iterable }},{{ ([1] | reverse) is iterable }},{{ missing is iterable }},{{ 1 is iterable }}"
         ),
-        "True,True,True,True,False"
+        "True,True,True,True,True,False"
     );
     assert_eq!(
         eval("{{ range is callable }},{{ 'a'.upper is callable }},{{ 1 is callable }}"),

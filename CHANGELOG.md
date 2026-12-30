@@ -10,6 +10,11 @@ and this project adheres to
 
 ### Added
 
+- 840-row Python Jinja2 3.1.6 parity test suite (`tests/jinja2_parity.rs`, 100%
+  parity with 0 unintended gaps), real HuggingFace chat template test suite
+  (`tests/chat_templates.rs`), adversarial resource-limit test suite
+  (`tests/limits.rs`), Python 3 `isprintable()` Unicode range table
+  (`pystr/printable.rs`), and doctest-verified `README.md` quickstart.
 - Public `Send + Sync` `Environment`, `Template`, and `Context` facade (`env`:
   `Environment::new()`, `Environment::chat_template()`, configurable whitespace/
   limits/`generation_tag`, custom globals/functions/filters/tests, per-render

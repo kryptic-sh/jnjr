@@ -1,6 +1,7 @@
 //! Python 3 / Jinja2 `str()`, `repr()`, `float_repr`, and `str.isspace` semantics.
 
 mod float;
+mod printable;
 #[cfg(test)]
 mod tests;
 
@@ -272,43 +273,7 @@ fn write_bytes_repr(out: &mut String, bytes: &[u8]) {
 }
 
 fn is_printable(c: char) -> bool {
-    if c == ' ' {
-        return true;
-    }
-    !(c.is_control() || c.is_whitespace() || is_private_use(c) || is_format(c))
-}
-
-fn is_private_use(c: char) -> bool {
-    matches!(
-        u32::from(c),
-        0xE000..=0xF8FF | 0xF_0000..=0xF_FFFD | 0x10_0000..=0x10_FFFD
-    )
-}
-
-fn is_format(c: char) -> bool {
-    matches!(
-        u32::from(c),
-        0xAD | 0x600..=0x605
-            | 0x61C
-            | 0x6DD
-            | 0x70F
-            | 0x890..=0x891
-            | 0x8E2
-            | 0x180E
-            | 0x200B..=0x200F
-            | 0x202A..=0x202E
-            | 0x2060..=0x2064
-            | 0x2066..=0x206F
-            | 0xFEFF
-            | 0xFFF9..=0xFFFB
-            | 0x110BD
-            | 0x110CD
-            | 0x13430..=0x1343F
-            | 0x1BCA0..=0x1BCA3
-            | 0x1D173..=0x1D17A
-            | 0xE0001
-            | 0xE0020..=0xE007F
-    )
+    printable::is_py_printable(c)
 }
 
 /// Python `str.isspace` for one character, including U+001C..=U+001F.
