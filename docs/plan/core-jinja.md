@@ -103,7 +103,7 @@ model templates (`qwen3`, `qwen35`, `llama3`, `smollm3`, `lfm3`, `ernie4_5`,
 
 ## Slices
 
-### 1. Core types, errors, `Limits`, `Value`, and Python `str`/`repr`
+### 1. Core types, errors, `Limits`, `Value`, and Python `str`/`repr` (done)
 
 - Typed `Error` and `ErrorKind` (`src/error.rs`) implementing
   `std::error::Error` with optional `Span` (line/column) and `source()`:
