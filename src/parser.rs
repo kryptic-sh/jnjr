@@ -32,7 +32,27 @@ use crate::lexer::{
 };
 use crate::limits::Limits;
 
+/// Parser configuration options.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ParseOptions {
+    /// Whether `{% generation %}...{% endgeneration %}` blocks are accepted.
+    pub generation_tag: bool,
+}
+
+impl ParseOptions {
+    /// Parser options with the Hugging Face `{% generation %}` tag enabled.
+    #[must_use]
+    pub const fn chat_template() -> Self {
+        Self {
+            generation_tag: true,
+        }
+    }
+}
+
 /// Tokenize and parse a Jinja2 template source into a [`TemplateAst`].
+///
+/// Enables the `{% generation %}` block tag by default; use
+/// [`parse_with_options`] to control parser options explicitly.
 ///
 /// # Errors
 ///
@@ -45,11 +65,32 @@ pub fn parse(
     whitespace: WhitespaceConfig,
     limits: &Limits,
 ) -> Result<TemplateAst, Error> {
+    parse_with_options(source, whitespace, limits, ParseOptions::chat_template())
+}
+
+/// Tokenize and parse a Jinja2 template source into a [`TemplateAst`] using
+/// explicit [`ParseOptions`].
+///
+/// # Errors
+///
+/// Returns [`ErrorKind::TemplateTooLarge`] if `source` exceeds
+/// [`Limits::max_template_bytes`], [`ErrorKind::MaxDepthExceeded`] if block or
+/// expression nesting reaches [`Limits::max_ast_depth`], or
+/// [`ErrorKind::Syntax`] on invalid template syntax.
+pub fn parse_with_options(
+    source: &str,
+    whitespace: WhitespaceConfig,
+    limits: &Limits,
+    options: ParseOptions,
+) -> Result<TemplateAst, Error> {
     let tokens = tokenize(source, whitespace, limits)?;
-    parse_tokens(&tokens, limits)
+    parse_tokens_with_options(&tokens, limits, options)
 }
 
 /// Parse a pre-tokenized slice of [`Token`]s into a [`TemplateAst`].
+///
+/// Enables the `{% generation %}` block tag by default; use
+/// [`parse_tokens_with_options`] to control parser options explicitly.
 ///
 /// # Errors
 ///
@@ -57,10 +98,27 @@ pub fn parse(
 /// reaches [`Limits::max_ast_depth`], or [`ErrorKind::Syntax`] on invalid
 /// syntax.
 pub fn parse_tokens(tokens: &[Token], limits: &Limits) -> Result<TemplateAst, Error> {
+    parse_tokens_with_options(tokens, limits, ParseOptions::chat_template())
+}
+
+/// Parse a pre-tokenized slice of [`Token`]s into a [`TemplateAst`] using
+/// explicit [`ParseOptions`].
+///
+/// # Errors
+///
+/// Returns [`ErrorKind::MaxDepthExceeded`] if block or expression nesting
+/// reaches [`Limits::max_ast_depth`], or [`ErrorKind::Syntax`] on invalid
+/// syntax.
+pub fn parse_tokens_with_options(
+    tokens: &[Token],
+    limits: &Limits,
+    options: ParseOptions,
+) -> Result<TemplateAst, Error> {
     let mut parser = Parser {
         tokens,
         pos: 0,
         limits,
+        generation_tag: options.generation_tag,
         open_blocks: Vec::new(),
         expr_depth: 0,
         loop_depth: 0,
@@ -199,6 +257,7 @@ pub(crate) struct Parser<'a> {
     tokens: &'a [Token],
     pos: usize,
     limits: &'a Limits,
+    generation_tag: bool,
     open_blocks: Vec<OpenBlock>,
     expr_depth: usize,
     loop_depth: usize,
@@ -767,6 +826,12 @@ impl<'a> Parser<'a> {
                 self.push_stmt(root_body, Stmt::new(StmtKind::Do(expr), tag_span));
             }
             TokenKind::Keyword(Keyword::Generation) => {
+                if !self.generation_tag {
+                    return Err(self.syntax_err(
+                        "unknown tag 'generation' (enable with Environment::set_generation_tag(true))",
+                        kw_span,
+                    ));
+                }
                 self.expect_block_end()?;
                 self.push_block(OpenBlock::Generation {
                     span: tag_span,
@@ -774,6 +839,12 @@ impl<'a> Parser<'a> {
                 })?;
             }
             TokenKind::Keyword(Keyword::EndGeneration) => {
+                if !self.generation_tag {
+                    return Err(self.syntax_err(
+                        "unknown tag 'endgeneration' (enable with Environment::set_generation_tag(true))",
+                        kw_span,
+                    ));
+                }
                 self.expect_block_end()?;
                 let block = self.pop_matching_block("endgeneration", kw_span, |b| {
                     matches!(b, OpenBlock::Generation { .. })

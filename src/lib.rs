@@ -9,6 +9,7 @@
 
 pub mod ast;
 pub mod compiler;
+pub mod env;
 pub mod error;
 pub mod filters;
 pub mod format;
@@ -21,6 +22,8 @@ pub mod ops;
 pub mod parser;
 pub mod pynum;
 pub mod pystr;
+#[cfg(feature = "serde")]
+pub mod serde_bridge;
 pub mod tests;
 pub mod tojson;
 pub mod value;
@@ -30,9 +33,17 @@ pub use ast::TemplateAst;
 pub use compiler::{
     CompiledTemplate,
     compile,
+    compile_named,
+    compile_named_source,
     compile_source,
 };
-
+pub use env::{
+    Context,
+    Environment,
+    FilterFn,
+    Template,
+    TestFn,
+};
 pub use error::{
     Error,
     ErrorKind,
@@ -41,11 +52,17 @@ pub use error::{
 pub use lexer::WhitespaceConfig;
 pub use limits::Limits;
 pub use map::Map;
+pub use parser::ParseOptions;
 pub use pystr::{
     float_repr,
     is_py_space,
     py_repr,
     py_str,
+};
+#[cfg(feature = "serde")]
+pub use serde_bridge::{
+    to_value,
+    to_value_with_limits,
 };
 pub use value::{
     Callable,

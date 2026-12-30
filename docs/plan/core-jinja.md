@@ -223,7 +223,7 @@ model templates (`qwen3`, `qwen35`, `llama3`, `smollm3`, `lfm3`, `ernie4_5`,
   non-string key formatting, `NESTING_MAX` guard, filter rejecting `Undefined`
   and function emitting `null`.
 
-### 8. Public `Environment` / `Template` API and `serde` integration
+### 8. Public `Environment` / `Template` API and `serde` integration (done)
 
 - Public facade (`src/lib.rs`, `src/env.rs`):
   - `Environment` configuration (`trim_blocks`, `lstrip_blocks`,

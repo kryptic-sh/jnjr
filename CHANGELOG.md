@@ -10,6 +10,12 @@ and this project adheres to
 
 ### Added
 
+- Public `Send + Sync` `Environment`, `Template`, and `Context` facade (`env`:
+  `Environment::new()`, `Environment::chat_template()`, configurable whitespace/
+  limits/`generation_tag`, custom globals/functions/filters/tests, per-render
+  callable globals without thread-locals, `render_with_spans`), plus optional
+  `serde` feature (`serde_bridge`: direct `serde::Serializer` into `Value`
+  preserving map/struct insertion order under `Limits`, zero default deps).
 - Python `str.format` mini-language (`format::str_format`), printf `| format` /
   `%` operator (`format::printf`), and insertion-order preserving `tojson`
   filter & global function (`tojson`: Python `json.dumps` separators, no HTML

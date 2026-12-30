@@ -38,7 +38,11 @@ use crate::error::{
 };
 use crate::lexer::WhitespaceConfig;
 use crate::limits::Limits;
-use crate::parser::parse;
+use crate::parser::{
+    ParseOptions,
+    parse,
+    parse_with_options,
+};
 
 /// Parse and compile a Jinja2 template source string into a [`CompiledTemplate`].
 ///
@@ -55,6 +59,24 @@ pub fn compile_source(
     compile(&ast, limits)
 }
 
+/// Parse and compile a named Jinja2 template source string with explicit
+/// [`ParseOptions`].
+///
+/// # Errors
+///
+/// Returns lexer, parser, or compiler errors (e.g., [`ErrorKind::TemplateTooLarge`],
+/// [`ErrorKind::MaxDepthExceeded`], or [`ErrorKind::Syntax`]).
+pub fn compile_named_source(
+    name: &str,
+    source: &str,
+    whitespace: WhitespaceConfig,
+    limits: &Limits,
+    options: ParseOptions,
+) -> Result<CompiledTemplate, Error> {
+    let ast = parse_with_options(source, whitespace, limits, options)?;
+    compile_named(name, &ast, limits)
+}
+
 /// Compile a parsed [`TemplateAst`] into an immutable [`CompiledTemplate`].
 ///
 /// # Errors
@@ -64,12 +86,27 @@ pub fn compile_source(
 /// exceeds `limits.max_ast_depth`, or [`ErrorKind::LimitExceeded`] if bytecode
 /// tables overflow 32-bit indices.
 pub fn compile(ast: &TemplateAst, limits: &Limits) -> Result<CompiledTemplate, Error> {
+    compile_named("<template>", ast, limits)
+}
+
+/// Compile a parsed [`TemplateAst`] under a caller-supplied template `name`.
+///
+/// # Errors
+///
+/// Returns [`ErrorKind::Syntax`] for invalid control flow,
+/// [`ErrorKind::MaxDepthExceeded`] if nesting exceeds `limits.max_ast_depth`,
+/// or [`ErrorKind::LimitExceeded`] if bytecode tables overflow 32-bit indices.
+pub fn compile_named(
+    name: &str,
+    ast: &TemplateAst,
+    limits: &Limits,
+) -> Result<CompiledTemplate, Error> {
     let mut compiler = Compiler {
         chunks: Vec::new(),
         limits,
     };
-    let main_id = compiler.reserve_chunk("<template>");
-    let mut builder = ChunkBuilder::new("<template>");
+    let main_id = compiler.reserve_chunk(name);
+    let mut builder = ChunkBuilder::new(name);
     compiler.compile_stmts(&mut builder, &ast.body, 0)?;
     let end_span = ast
         .body
