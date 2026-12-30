@@ -136,7 +136,7 @@ model templates (`qwen3`, `qwen35`, `llama3`, `smollm3`, `lfm3`, `ernie4_5`,
   literals (decimal, `0x`, `0o`, `0b`, `_` separators), float literals, and
   operators.
 
-### 3. Iterative / depth-bounded parser and AST
+### 3. Iterative / depth-bounded parser and AST (done)
 
 - AST definitions (`src/ast.rs`) and parser (`src/parser.rs`) enforcing
   `Limits::max_ast_depth` with iterative parsing for operator precedence

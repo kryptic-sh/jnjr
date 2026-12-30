@@ -7,12 +7,16 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+pub mod ast;
 pub mod error;
 pub mod lexer;
 pub mod limits;
 pub mod map;
+pub mod parser;
 pub mod pystr;
 pub mod value;
+
+pub use ast::TemplateAst;
 
 pub use error::{
     Error,

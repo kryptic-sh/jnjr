@@ -10,6 +10,13 @@ and this project adheres to
 
 ### Added
 
+- Iterative, depth-bounded Jinja2 Pratt parser and AST (`ast`, `parser::parse`)
+  with iterative `Drop`, exact Python/Jinja2 3.1.6 precedence (`|` between `*`
+  and unary `+`/`-`, `**` right-associative with right-hand unary, bare `is`
+  test arguments limited to primary + postfix, `min_bp`-guarded prefix `not`),
+  statement parsing (`if`/`elif`/`else`, `for`/`else`, `set`, `macro`, `call`,
+  `with`, `filter`, and native `generation`/`endgeneration`), and
+  `Limits::max_ast_depth` enforcement.
 - Jinja2 lexer (`lexer::tokenize`) with `WhitespaceConfig` (`Default` and
   `chat_template()`), `trim_blocks`/`lstrip_blocks`/`keep_trailing_newline` and
   `-`/`+` tag modifiers, `{% raw %}...{% endraw %}`, Python string escapes with
