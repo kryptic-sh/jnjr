@@ -32,6 +32,7 @@ use crate::methods::{
     require_int,
 };
 use crate::pystr::py_str;
+use crate::tojson;
 use crate::value::{
     Callable,
     Namespace,
@@ -43,9 +44,8 @@ use crate::value::{
 #[must_use]
 pub fn get_builtin_global(name: &str) -> Option<Value> {
     match name {
-        "range" | "namespace" | "dict" | "cycler" | "joiner" | "lipsum" | "raise_exception" => {
-            Some(Value::Callable(Callable::builtin_global(name)))
-        }
+        "range" | "namespace" | "dict" | "cycler" | "joiner" | "lipsum" | "raise_exception"
+        | "tojson" => Some(Value::Callable(Callable::builtin_global(name))),
         _ => None,
     }
 }
@@ -71,6 +71,7 @@ pub fn call_builtin_global(
         "joiner" => Some(global_joiner(args, kwargs)),
         "lipsum" => Some(global_lipsum(args, kwargs, limits)),
         "raise_exception" => Some(global_raise_exception(args, kwargs)),
+        "tojson" => Some(tojson::global_tojson(args, kwargs, limits)),
         _ => None,
     }
 }

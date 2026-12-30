@@ -226,6 +226,9 @@ fn str_case_search_and_predicates_match_python() {
 
 #[test]
 fn str_format_dispatches_through_host_hook() {
+    struct NoopHost;
+    impl Host for NoopHost {}
+
     struct FormatHost;
 
     impl Host for FormatHost {
@@ -236,7 +239,7 @@ fn str_format_dispatches_through_host_hook() {
             _kwargs: &Map,
             _limits: &Limits,
         ) -> Result<Value, Error> {
-            let mut out = format_str.to_owned();
+            let mut out = format!("[custom] {format_str}");
             for arg in args {
                 out = out.replacen("{}", &arg.to_string(), 1);
             }
@@ -248,10 +251,19 @@ fn str_format_dispatches_through_host_hook() {
         "{{ 'hi {}'.format('world') }}",
         &Map::new(),
         &Limits::default(),
-        &DefaultHost,
+        &NoopHost,
     )
     .unwrap_err();
     assert_eq!(err.kind(), &ErrorKind::InvalidOperation);
+
+    let default_ok = eval_with(
+        "{{ 'hi {}'.format('world') }}",
+        &Map::new(),
+        &Limits::default(),
+        &DefaultHost,
+    )
+    .unwrap();
+    assert_eq!(default_ok, "hi world");
 
     let ok = eval_with(
         "{{ 'hi {}'.format('world') }}",
@@ -260,7 +272,7 @@ fn str_format_dispatches_through_host_hook() {
         &FormatHost,
     )
     .unwrap();
-    assert_eq!(ok, "hi world");
+    assert_eq!(ok, "[custom] hi world");
 
     let bound_ok = eval_with(
         "{% set f = 'hi {}'.format %}{{ f('world') }}",
@@ -269,7 +281,7 @@ fn str_format_dispatches_through_host_hook() {
         &FormatHost,
     )
     .unwrap();
-    assert_eq!(bound_ok, "hi world");
+    assert_eq!(bound_ok, "[custom] hi world");
 }
 
 #[test]

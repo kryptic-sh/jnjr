@@ -11,6 +11,7 @@ pub mod ast;
 pub mod compiler;
 pub mod error;
 pub mod filters;
+pub mod format;
 pub mod globals;
 pub mod lexer;
 pub mod limits;
@@ -21,6 +22,7 @@ pub mod parser;
 pub mod pynum;
 pub mod pystr;
 pub mod tests;
+pub mod tojson;
 pub mod value;
 pub mod vm;
 

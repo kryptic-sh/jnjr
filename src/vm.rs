@@ -20,6 +20,7 @@ use crate::error::{
     Span,
 };
 use crate::filters;
+use crate::format;
 use crate::globals;
 use crate::limits::Limits;
 use crate::map::Map;
@@ -212,6 +213,25 @@ impl Host for DefaultHost {
 
     fn has_test(&self, name: &str) -> bool {
         builtin_tests::has_builtin_test(name)
+    }
+
+    fn format_printf(
+        &self,
+        format_str: &str,
+        rhs: &Value,
+        limits: &Limits,
+    ) -> Result<Value, Error> {
+        format::format_printf(format_str, rhs, limits)
+    }
+
+    fn format_str(
+        &self,
+        format_str: &str,
+        args: &[Value],
+        kwargs: &Map,
+        limits: &Limits,
+    ) -> Result<Value, Error> {
+        format::format_str(format_str, args, kwargs, limits)
     }
 }
 

@@ -10,6 +10,12 @@ and this project adheres to
 
 ### Added
 
+- Python `str.format` mini-language (`format::str_format`), printf `| format` /
+  `%` operator (`format::printf`), and insertion-order preserving `tojson`
+  filter & global function (`tojson`: Python `json.dumps` separators, no HTML
+  escaping, `ensure_ascii`, `indent`, `separators`, `sort_keys`, `float_repr` /
+  `NaN`/`Infinity`, cycle detection, `Limits` enforcement), wired into
+  `DefaultHost`.
 - Built-in Jinja2 numeric filters (`pynum`: `int`, `float`, exact decimal
   `round` with half-to-even/ceil/floor, `abs`), string/container/functional
   filters (`filters`: `string`, `upper`, `lower`, `capitalize`, `title`, `trim`,

@@ -205,7 +205,7 @@ model templates (`qwen3`, `qwen35`, `llama3`, `smollm3`, `lfm3`, `ernie4_5`,
 - Built-in globals (`src/globals.rs`): `range`, `namespace`, `dict`, `cycler`,
   `joiner`, `lipsum`, `raise_exception` (returns `Error::Raised`).
 
-### 7. Python `str.format`, printf `| format` / `%`, and `tojson`
+### 7. Python `str.format`, printf `| format` / `%`, and `tojson` (done)
 
 - `str.format` engine (`src/format/str_format.rs`): full Python format
   mini-language, `!s`/`!r`/`!a` conversions, positional/auto/named fields,

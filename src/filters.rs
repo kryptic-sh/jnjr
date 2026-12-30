@@ -12,10 +12,12 @@ use crate::error::{
     Error,
     ErrorKind,
 };
+use crate::format;
 use crate::limits::Limits;
 use crate::map::Map;
 use crate::ops;
 use crate::pynum;
+use crate::tojson;
 use crate::value::Value;
 use crate::vm::Host;
 
@@ -37,6 +39,7 @@ pub fn has_builtin_filter(name: &str) -> bool {
             | "escape"
             | "first"
             | "float"
+            | "format"
             | "groupby"
             | "indent"
             | "int"
@@ -63,6 +66,7 @@ pub fn has_builtin_filter(name: &str) -> bool {
             | "striptags"
             | "sum"
             | "title"
+            | "tojson"
             | "trim"
             | "truncate"
             | "unique"
@@ -111,6 +115,9 @@ pub fn call_builtin_filter(
         "safe" => Some(string::filter_safe(value, args, kwargs, limits)),
         "truncate" => Some(string::filter_truncate(value, args, kwargs, limits)),
         "urlencode" => Some(string::filter_urlencode(value, args, kwargs, limits)),
+        // Formatting & JSON filters (src/format/printf.rs, src/tojson.rs)
+        "format" => Some(format::filter_format(value, args, kwargs, limits)),
+        "tojson" => Some(tojson::filter_tojson(value, args, kwargs, limits)),
         // Container filters (src/filters/container.rs)
         "length" | "count" => Some(container::filter_length(value, args, kwargs)),
         "first" => Some(container::filter_first(value, args, kwargs, limits)),
