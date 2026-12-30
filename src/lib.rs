@@ -1,8 +1,15 @@
 //! Pure-Rust, fuel-bounded, Python-semantics Jinja2 engine for LLM chat
 //! templates.
 //!
-//! This `0.0.0` release reserves the `jnjr` crate name on crates.io while the
-//! engine is under active development.
+//! Compile templates once into a `Send + Sync` [`Template`] via
+//! [`Environment`] (using [`Environment::chat_template`] for Hugging Face
+//! chat-template whitespace and `{% generation %}` span tracking, or
+//! [`Environment::new`] for standard Jinja2 defaults) and render concurrently
+//! against per-render [`Context`] bindings under configurable [`Limits`].
+//!
+//! By default, `jnjr` has zero runtime dependencies;
+//! enabling the optional `serde` feature adds direct `serde::Serialize`
+//! conversion into [`Value`] via `serde_bridge`.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
