@@ -19,11 +19,14 @@ use crate::error::{
     ErrorKind,
     Span,
 };
+use crate::filters;
+use crate::globals;
 use crate::limits::Limits;
 use crate::map::Map;
 use crate::methods;
 use crate::ops;
 use crate::pystr::py_str_with_limit;
+use crate::tests as builtin_tests;
 use crate::value::{
     Callable,
     LoopContext,
@@ -87,6 +90,18 @@ pub trait Host {
         ))
     }
 
+    /// Whether a filter named `name` is registered on this host (used by `is filter`).
+    fn has_filter(&self, name: &str) -> bool {
+        let _ = name;
+        false
+    }
+
+    /// Whether a test named `name` is registered on this host (used by `is test`).
+    fn has_test(&self, name: &str) -> bool {
+        let _ = name;
+        false
+    }
+
     /// Invoke a method on a runtime value (`receiver.method(args...)`).
     ///
     /// # Errors
@@ -148,11 +163,57 @@ pub trait Host {
     }
 }
 
-/// Minimal [`Host`] with no built-in filters, tests, methods, or globals.
+/// Default [`Host`] providing all built-in Jinja2 filters, tests, and globals.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct DefaultHost;
 
-impl Host for DefaultHost {}
+impl Host for DefaultHost {
+    fn get_global(&self, name: &str) -> Option<Value> {
+        globals::get_builtin_global(name)
+    }
+
+    fn call_filter(
+        &self,
+        name: &str,
+        value: Value,
+        args: &[Value],
+        kwargs: &Map,
+        limits: &Limits,
+    ) -> Result<Value, Error> {
+        filters::call_builtin_filter(name, value, args, kwargs, limits, self).unwrap_or_else(|| {
+            Err(Error::new(
+                ErrorKind::InvalidOperation,
+                format!("unknown filter '{name}'"),
+            ))
+        })
+    }
+
+    fn call_test(
+        &self,
+        name: &str,
+        value: &Value,
+        args: &[Value],
+        kwargs: &Map,
+        limits: &Limits,
+    ) -> Result<bool, Error> {
+        builtin_tests::call_builtin_test(name, value, args, kwargs, limits, self).unwrap_or_else(
+            || {
+                Err(Error::new(
+                    ErrorKind::InvalidOperation,
+                    format!("unknown test '{name}'"),
+                ))
+            },
+        )
+    }
+
+    fn has_filter(&self, name: &str) -> bool {
+        filters::has_builtin_filter(name)
+    }
+
+    fn has_test(&self, name: &str) -> bool {
+        builtin_tests::has_builtin_test(name)
+    }
+}
 
 /// Rendered template text paired with any `{% generation %}...{% endgeneration %}`
 /// byte ranges in `text`.
@@ -421,6 +482,7 @@ impl<'a> Vm<'a> {
             Value::Range(r) => Ok(LoopSource::Range(r)),
             Value::List(list) => Ok(LoopSource::Items(list.snapshot())),
             Value::Tuple(items) => Ok(LoopSource::Items(items.to_vec())),
+            Value::GroupTuple(group) => Ok(LoopSource::Items(group.as_slice().to_vec())),
             Value::Str(s) => {
                 let items = s
                     .as_str()
@@ -641,6 +703,22 @@ impl<'a> Vm<'a> {
                     ))
                 })
                 .map_err(|e| e.with_span(span))?;
+                self.stack.push(result);
+                Ok(())
+            }
+            Value::Callable(Callable::BuiltinGlobal { name }) => {
+                let mut kw = kw_args;
+                if let Some(c) = caller {
+                    kw.insert_str("caller", c);
+                }
+                let result = globals::call_builtin_global(&name, &pos_args, &kw, self.limits)
+                    .unwrap_or_else(|| {
+                        Err(Error::new(
+                            ErrorKind::InvalidOperation,
+                            format!("unknown built-in global '{name}'"),
+                        ))
+                    })
+                    .map_err(|e| e.with_span(span))?;
                 self.stack.push(result);
                 Ok(())
             }

@@ -86,7 +86,9 @@ fn write_repr(
             }
         }
         Value::Iterator(iter) => write!(out, "<{} object>", iter.kind_name())?,
-        Value::Callable(Callable::Native { name, .. }) => write!(out, "<function {name}>")?,
+        Value::Callable(Callable::Native { name, .. } | Callable::BuiltinGlobal { name }) => {
+            write!(out, "<function {name}>")?
+        }
         Value::Callable(Callable::Macro { name, .. }) => write!(out, "<macro {name}>")?,
         Value::Callable(Callable::BoundMethod { receiver, method }) => {
             write!(
@@ -103,7 +105,8 @@ fn write_repr(
                 loop_ctx.length()
             )?;
         }
-        Value::Tuple(items) => {
+        Value::Tuple(_) | Value::GroupTuple(_) => {
+            let items = value.as_tuple().unwrap_or(&[]);
             if level >= max_depth {
                 return Err(depth_error(max_depth));
             }

@@ -184,7 +184,7 @@ model templates (`qwen3`, `qwen35`, `llama3`, `smollm3`, `lfm3`, `ernie4_5`,
   access and attribute access with fallback to methods (and method calls on
   dicts containing keys named `"items"`, `"keys"`, or `"get"`).
 
-### 6. Built-in Jinja2 filters, tests, and globals
+### 6. Built-in Jinja2 filters, tests, and globals (done)
 
 - Numeric filters (`src/pynum.rs`): `int(default=0, base=10)`,
   `float(default=0.0)`, `round(precision=0, method='common'|'ceil'|'floor')`

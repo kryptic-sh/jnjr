@@ -6,6 +6,12 @@ mod str;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use str::{
+    py_capitalize,
+    py_islower,
+    py_isupper,
+};
+
 use crate::error::{
     Error,
     ErrorKind,
@@ -195,6 +201,7 @@ pub(crate) fn collect_iterable(value: &Value, limits: &Limits) -> Result<Vec<Val
         Value::Undefined => Ok(Vec::new()),
         Value::List(list) => Ok(list.snapshot()),
         Value::Tuple(items) => Ok(items.to_vec()),
+        Value::GroupTuple(group) => Ok(group.as_slice().to_vec()),
         Value::Str(s) => Ok(s
             .as_str()
             .chars()

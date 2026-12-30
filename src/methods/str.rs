@@ -634,7 +634,7 @@ fn char_to_byte_offset(text: &str, char_idx: usize) -> usize {
         .map_or(text.len(), |(byte_idx, _)| byte_idx)
 }
 
-fn py_capitalize(text: &str) -> String {
+pub fn py_capitalize(text: &str) -> String {
     let mut chars = text.chars();
     let Some(first) = chars.next() else {
         return String::new();
@@ -665,7 +665,7 @@ fn py_title(text: &str) -> String {
     out
 }
 
-fn py_islower(text: &str) -> bool {
+pub fn py_islower(text: &str) -> bool {
     let mut has_cased = false;
     for ch in text.chars() {
         if ch.is_uppercase() || is_titlecase_char(ch) {
@@ -678,7 +678,7 @@ fn py_islower(text: &str) -> bool {
     has_cased
 }
 
-fn py_isupper(text: &str) -> bool {
+pub fn py_isupper(text: &str) -> bool {
     let mut has_cased = false;
     for ch in text.chars() {
         if ch.is_lowercase() || is_titlecase_char(ch) {

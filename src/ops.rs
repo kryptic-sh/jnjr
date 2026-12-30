@@ -162,7 +162,9 @@ pub fn add(lhs: &Value, rhs: &Value, limits: &Limits) -> Result<Value, Error> {
             out.extend(rhs_items);
             Ok(Value::list(out))
         }
-        (Value::Tuple(a), Value::Tuple(b)) => {
+        (Value::Tuple(_) | Value::GroupTuple(_), Value::Tuple(_) | Value::GroupTuple(_)) => {
+            let a = lhs.as_tuple().unwrap_or(&[]);
+            let b = rhs.as_tuple().unwrap_or(&[]);
             let total = a.len().checked_add(b.len()).ok_or_else(|| {
                 Error::new(ErrorKind::LimitExceeded, "tuple concatenation overflow")
             })?;
@@ -246,12 +248,16 @@ pub fn mul(lhs: &Value, rhs: &Value, limits: &Limits) -> Result<Value, Error> {
         (Value::Int(_) | Value::Bool(_), Value::List(list)) => {
             repeat_list(&list.snapshot(), lhs.as_int_coerced().unwrap_or(0), limits)
         }
-        (Value::Tuple(items), Value::Int(_) | Value::Bool(_)) => {
-            repeat_tuple(items, rhs.as_int_coerced().unwrap_or(0), limits)
-        }
-        (Value::Int(_) | Value::Bool(_), Value::Tuple(items)) => {
-            repeat_tuple(items, lhs.as_int_coerced().unwrap_or(0), limits)
-        }
+        (Value::Tuple(_) | Value::GroupTuple(_), Value::Int(_) | Value::Bool(_)) => repeat_tuple(
+            lhs.as_tuple().unwrap_or(&[]),
+            rhs.as_int_coerced().unwrap_or(0),
+            limits,
+        ),
+        (Value::Int(_) | Value::Bool(_), Value::Tuple(_) | Value::GroupTuple(_)) => repeat_tuple(
+            rhs.as_tuple().unwrap_or(&[]),
+            lhs.as_int_coerced().unwrap_or(0),
+            limits,
+        ),
         _ => Err(unsupported_binop("*", lhs, rhs)),
     }
 }
@@ -582,8 +588,8 @@ pub fn contains(needle: &Value, haystack: &Value, limits: &Limits) -> Result<boo
             }
             Ok(false)
         }
-        Value::Tuple(items) => {
-            for item in items.iter() {
+        Value::Tuple(_) | Value::GroupTuple(_) => {
+            for item in haystack.as_tuple().unwrap_or(&[]) {
                 if item.try_py_eq(needle, limits.max_nesting_depth)? {
                     return Ok(true);
                 }
@@ -668,14 +674,21 @@ fn py_partial_cmp(
         }
         (Value::Str(a), Value::Str(b)) => Ok(Some(a.as_str().cmp(b.as_str()))),
         (Value::Bytes(a), Value::Bytes(b)) => Ok(Some(a.as_ref().cmp(b.as_ref()))),
-        (Value::Tuple(a), Value::Tuple(b)) => {
+        (Value::Tuple(_) | Value::GroupTuple(_), Value::Tuple(_) | Value::GroupTuple(_)) => {
             if depth >= max_depth {
                 return Err(Error::new(
                     ErrorKind::MaxDepthExceeded,
                     format!("value is nested more than {max_depth} levels deep"),
                 ));
             }
-            cmp_sequences(a, b, op_name, depth + 1, max_depth, active_pairs)
+            cmp_sequences(
+                lhs.as_tuple().unwrap_or(&[]),
+                rhs.as_tuple().unwrap_or(&[]),
+                op_name,
+                depth + 1,
+                max_depth,
+                active_pairs,
+            )
         }
         (Value::List(a), Value::List(b)) => {
             if a.ptr_eq(b) {

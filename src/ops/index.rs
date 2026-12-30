@@ -40,7 +40,8 @@ pub fn get_item(target: &Value, index: &Value) -> Result<Value, Error> {
                 None => Ok(Value::Undefined),
             }
         }
-        Value::Tuple(items) => {
+        Value::Tuple(_) | Value::GroupTuple(_) => {
+            let items = target.as_tuple().unwrap_or(&[]);
             let idx = require_index(index, "tuple")?;
             match resolve_index(idx, items.len()) {
                 Some(i) => Ok(items[i].clone()),
@@ -103,6 +104,11 @@ pub fn get_attr(target: &Value, attr: &str) -> Value {
             methods::bind_method(target, attr).unwrap_or(Value::Undefined)
         }
         Value::Loop(loop_ctx) => loop_ctx.get_attr(attr),
+        Value::GroupTuple(group) => match attr {
+            "grouper" => group.grouper().clone(),
+            "list" => group.list().clone(),
+            _ => Value::Undefined,
+        },
         Value::Range(range) => match attr {
             "start" => Value::Int(range.start()),
             "stop" => Value::Int(range.stop()),
@@ -147,7 +153,8 @@ pub fn slice_value(
             }
             Ok(Value::list(out))
         }
-        Value::Tuple(items) => {
+        Value::Tuple(_) | Value::GroupTuple(_) => {
+            let items = target.as_tuple().unwrap_or(&[]);
             let indices = slice_indices(items.len(), start_i, stop_i, step_i);
             let mut out = Vec::with_capacity(indices.len());
             for i in indices {

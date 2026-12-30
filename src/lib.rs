@@ -10,13 +10,17 @@
 pub mod ast;
 pub mod compiler;
 pub mod error;
+pub mod filters;
+pub mod globals;
 pub mod lexer;
 pub mod limits;
 pub mod map;
 pub mod methods;
 pub mod ops;
 pub mod parser;
+pub mod pynum;
 pub mod pystr;
+pub mod tests;
 pub mod value;
 pub mod vm;
 
@@ -43,6 +47,7 @@ pub use pystr::{
 };
 pub use value::{
     Callable,
+    GroupTuple,
     LoopContext,
     Namespace,
     PyIterator,

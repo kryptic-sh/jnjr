@@ -10,6 +10,17 @@ and this project adheres to
 
 ### Added
 
+- Built-in Jinja2 numeric filters (`pynum`: `int`, `float`, exact decimal
+  `round` with half-to-even/ceil/floor, `abs`), string/container/functional
+  filters (`filters`: `string`, `upper`, `lower`, `capitalize`, `title`, `trim`,
+  `replace`, `center`, `indent`, `wordcount`, `striptags` with HTML entity
+  decoding, `escape`/`e`, `safe`, `truncate`, `urlencode`, `length`/`count`,
+  `first`, `last`, `join`, `list`, `reverse`, `sort`, `dictsort`, `items`,
+  `unique`, `min`, `max`, `sum`, `map`, `select`, `reject`, `selectattr`,
+  `rejectattr`, `attr`, `batch`, `slice`, `groupby` with `GroupTuple`,
+  `default`/`d`), built-in tests (`tests`), and built-in globals (`globals`:
+  `range`, `namespace`, `dict`, `cycler`, `joiner`, `lipsum`, `raise_exception`,
+  dispatched with active render `Limits`), wired into `DefaultHost`.
 - Native Python 3 value methods (`methods`: 24 `str` methods with `is_py_space`
   and Unicode titlecase `capitalize`, 8 `dict` methods with `items()` returning
   tuples and deadlock-safe `update`, 9 `list` methods with iterative stable

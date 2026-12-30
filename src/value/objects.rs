@@ -17,6 +17,7 @@ use crate::error::{
     Error,
     ErrorKind,
 };
+use crate::globals;
 use crate::limits::Limits;
 use crate::map::Map;
 use crate::methods;
@@ -106,6 +107,43 @@ impl From<String> for PyStr {
 impl From<Arc<str>> for PyStr {
     fn from(s: Arc<str>) -> Self {
         Self::new(s)
+    }
+}
+
+/// Immutable 2-tuple returned by Jinja2's `groupby` filter, exposing both
+/// tuple indexing/unpacking and `.grouper` / `.list` attributes.
+#[derive(Debug, Clone)]
+pub struct GroupTuple(Arc<[Value; 2]>);
+
+impl GroupTuple {
+    /// Create a new `(grouper, list)` group tuple.
+    #[must_use]
+    pub fn new(grouper: Value, list: SharedList) -> Self {
+        Self(Arc::new([grouper, Value::List(list)]))
+    }
+
+    /// Borrow the group key (`group.grouper`).
+    #[must_use]
+    pub fn grouper(&self) -> &Value {
+        &self.0[0]
+    }
+
+    /// Borrow the group items list (`group.list`).
+    #[must_use]
+    pub fn list(&self) -> &Value {
+        &self.0[1]
+    }
+
+    /// Borrow the 2-element tuple slice `[grouper, list]`.
+    #[must_use]
+    pub fn as_slice(&self) -> &[Value] {
+        &self.0[..]
+    }
+
+    /// Whether two handles point to the exact same group tuple object (`is`).
+    #[must_use]
+    pub fn ptr_eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
     }
 }
 
@@ -490,6 +528,11 @@ pub enum Callable {
         /// Built-in method name.
         method: Arc<str>,
     },
+    /// Built-in Jinja2 global function dispatched with active VM [`Limits`].
+    BuiltinGlobal {
+        /// Global function name.
+        name: Arc<str>,
+    },
 }
 
 impl Callable {
@@ -530,11 +573,19 @@ impl Callable {
         }
     }
 
+    /// Construct a built-in global function callable.
+    #[must_use]
+    pub fn builtin_global(name: impl Into<Arc<str>>) -> Self {
+        Self::BuiltinGlobal { name: name.into() }
+    }
+
     /// Callable's display name.
     #[must_use]
     pub fn name(&self) -> &str {
         match self {
-            Self::Native { name, .. } | Self::Macro { name, .. } => name,
+            Self::Native { name, .. } | Self::Macro { name, .. } | Self::BuiltinGlobal { name } => {
+                name
+            }
             Self::BoundMethod { method, .. } => method,
         }
     }
@@ -566,6 +617,16 @@ impl Callable {
                     format!("'{}' object has no method '{method}'", receiver.kind_name()),
                 ))
             }),
+            Self::BuiltinGlobal { name } => {
+                globals::call_builtin_global(name, args, kwargs, &Limits::default()).unwrap_or_else(
+                    || {
+                        Err(Error::new(
+                            ErrorKind::InvalidOperation,
+                            format!("unknown built-in global '{name}'"),
+                        ))
+                    },
+                )
+            }
         }
     }
 
@@ -604,6 +665,7 @@ impl Callable {
                         (a, b) => a.py_eq(b),
                     }
             }
+            (Self::BuiltinGlobal { name: n1 }, Self::BuiltinGlobal { name: n2 }) => n1 == n2,
             _ => false,
         }
     }
@@ -612,7 +674,9 @@ impl Callable {
 impl fmt::Debug for Callable {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Native { name, .. } => write!(f, "<function {name}>"),
+            Self::Native { name, .. } | Self::BuiltinGlobal { name } => {
+                write!(f, "<function {name}>")
+            }
             Self::Macro { name, chunk_id, .. } => write!(f, "<macro {name}#{chunk_id}>"),
             Self::BoundMethod { receiver, method } => {
                 write!(

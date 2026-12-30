@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 pub use objects::{
     Callable,
+    GroupTuple,
     LoopContext,
     Namespace,
     NativeFn,
@@ -53,6 +54,8 @@ pub enum Value {
     List(SharedList),
     /// Immutable sequence (`tuple`).
     Tuple(Arc<[Self]>),
+    /// Named 2-tuple returned by `groupby` exposing `.grouper` and `.list`.
+    GroupTuple(GroupTuple),
     /// Mutable insertion-ordered mapping (`dict`).
     Map(SharedMap),
     /// Lazy integer range (`range(start, stop, step)`).
@@ -110,12 +113,12 @@ impl Value {
             Self::Str(_) => "str",
             Self::Bytes(_) => "bytes",
             Self::List(_) => "list",
-            Self::Tuple(_) => "tuple",
+            Self::Tuple(_) | Self::GroupTuple(_) => "tuple",
             Self::Map(_) => "dict",
             Self::Range(_) => "range",
             Self::Namespace(_) => "Namespace",
             Self::Iterator(_) => "iterator",
-            Self::Callable(Callable::Native { .. }) => "function",
+            Self::Callable(Callable::Native { .. } | Callable::BuiltinGlobal { .. }) => "function",
             Self::Callable(Callable::Macro { .. }) => "macro",
             Self::Callable(Callable::BoundMethod { .. }) => "builtin_function_or_method",
             Self::Loop(_) => "LoopContext",
@@ -156,6 +159,7 @@ impl Value {
             Self::Bytes(b) => !b.is_empty(),
             Self::List(list) => !list.is_empty(),
             Self::Tuple(items) => !items.is_empty(),
+            Self::GroupTuple(_) => true,
             Self::Map(map) => !map.is_empty(),
             Self::Range(range) => !range.is_empty(),
             Self::Namespace(_) | Self::Iterator(_) | Self::Callable(_) | Self::Loop(_) => true,
@@ -246,11 +250,12 @@ impl Value {
         }
     }
 
-    /// Borrow the tuple slice if this value is [`Self::Tuple`].
+    /// Borrow the tuple slice if this value is [`Self::Tuple`] or [`Self::GroupTuple`].
     #[must_use]
     pub fn as_tuple(&self) -> Option<&[Self]> {
         match self {
             Self::Tuple(items) => Some(items),
+            Self::GroupTuple(group) => Some(group.as_slice()),
             _ => None,
         }
     }
@@ -356,7 +361,9 @@ impl Value {
             (Self::Iterator(a), Self::Iterator(b)) => Ok(a.ptr_eq(b)),
             (Self::Callable(a), Self::Callable(b)) => Ok(a.same_target(b)),
             (Self::Loop(a), Self::Loop(b)) => Ok(a.ptr_eq(b)),
-            (Self::Tuple(a), Self::Tuple(b)) => {
+            (Self::Tuple(_) | Self::GroupTuple(_), Self::Tuple(_) | Self::GroupTuple(_)) => {
+                let a = self.as_tuple().unwrap_or(&[]);
+                let b = other.as_tuple().unwrap_or(&[]);
                 if a.len() != b.len() {
                     return Ok(false);
                 }
@@ -484,6 +491,13 @@ impl Value {
                     item.py_hash_into(state, depth + 1, max_depth)?;
                 }
             }
+            Self::GroupTuple(group) => {
+                5_u8.hash(state);
+                2_usize.hash(state);
+                for item in group.as_slice() {
+                    item.py_hash_into(state, depth + 1, max_depth)?;
+                }
+            }
             Self::Range(range) => {
                 6_u8.hash(state);
                 range.hash(state);
@@ -514,6 +528,10 @@ impl Value {
                     Self::Map(map) => map.ptr_id().hash(state),
                     other => other.py_hash_into(state, depth + 1, max_depth)?,
                 }
+            }
+            Self::Callable(Callable::BuiltinGlobal { name }) => {
+                14_u8.hash(state);
+                name.hash(state);
             }
             Self::Loop(loop_ctx) => {
                 12_u8.hash(state);
