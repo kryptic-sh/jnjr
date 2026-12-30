@@ -8,13 +8,15 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-30
+
 ### Added
 
 - 840-row Python Jinja2 3.1.6 parity test suite (`tests/jinja2_parity.rs`, 100%
   parity with 0 unintended gaps), real HuggingFace chat template test suite
   (`tests/chat_templates.rs`), adversarial resource-limit test suite
-  (`tests/limits.rs`), Python 3 `isprintable()` Unicode range table
-  (`pystr/printable.rs`), and doctest-verified `README.md` quickstart.
+  (`tests/limits.rs`), Python 3 `isprintable()` Unicode range table, and
+  doctest-verified `README.md` quickstart.
 - Public `Send + Sync` `Environment`, `Template`, and `Context` facade (`env`:
   `Environment::new()`, `Environment::chat_template()`, configurable whitespace/
   limits/`generation_tag`, custom globals/functions/filters/tests, per-render
@@ -72,3 +74,9 @@ and this project adheres to
 ### Added
 
 - Initial crate scaffold reserving `jnjr` on crates.io.
+
+[Unreleased]: https://github.com/kryptic-sh/jnjr/compare/v0.1.0...HEAD
+[0.1.0]:
+  https://github.com/kryptic-sh/jnjr/compare/743953798b624c8cce0e7f3a4599ebbf42fe7453...v0.1.0
+[0.0.0]:
+  https://github.com/kryptic-sh/jnjr/commit/743953798b624c8cce0e7f3a4599ebbf42fe7453
